@@ -101,8 +101,13 @@ A phase is **done** when all are true:
 3. New endpoints are reflected in the OpenAPI schema; the web client is
    regenerated (`packages/shared`).
 4. Docs updated: relevant sections of `ARCHITECTURE.md` and any module README.
-5. History is a clean sequence of Conventional Commits; PR merged to `main`.
-6. No secrets, no `TODO` left without an issue reference.
+5. **The phase PR updates every doc it affects** — `README.md` (status + feature
+   list), `docs/ROADMAP.md` (phase status + outcome), `docs/ARCHITECTURE.md`, and
+   `docs/DB.md` (for any schema/migration change). Docs drift is a DoD failure,
+   not a follow-up; this rule exists because the docs once fell a full four
+   phases behind the code.
+6. History is a clean sequence of Conventional Commits; PR merged to `main`.
+7. No secrets, no `TODO` left without an issue reference.
 
 ---
 
