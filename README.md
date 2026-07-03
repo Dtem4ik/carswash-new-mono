@@ -7,19 +7,50 @@ cross-location analytics for network owners.
 > A 2026 rebuild of an older Nuxt 2 / Express / MySQL product. We keep the
 > domain concept and rebuild on a modern, locale-agnostic, type-safe stack.
 
-**Status:** Phase 0 complete — runnable monorepo with tooling, gates, and CI.
+**Status:** operator MVP complete through **Phase 4d** — the full operator-facing
+app (frontend + backend) is shipped: live board, order lifecycle, shifts &
+till, catalog/pricing admin, and staff & roles. Remaining before the MVP tag:
+**Phase 5** (stats & dashboards), **Phase 6** (hardening — full RLS audit, e2e,
+a11y, observability), and **Phase 7** (production deploy). See
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Highlights
 
 - **Three-level tenancy:** organization (network) → car washes (locations) →
-  users with org- or location-scoped roles. Owners roll up analytics across all
-  their car washes; locations stay operationally isolated.
-- **Locale / currency / timezone independent.** Full i18n (next-intl), currency
-  set per organization, timestamps in UTC displayed per car-wash timezone. Money
+  users with org- or location-scoped roles. Owners roll up across all their car
+  washes; locations stay operationally isolated. Enforced in the app layer on
+  every operational query, and by Postgres RLS on the realtime-exposed tables.
+- **Locale / currency / timezone independent.** Full i18n (next-intl, `en`/`ru`/
+  `kk`), light/dark themes, currency set **per car wash** (org holds the default
+  a new wash inherits), timestamps in UTC displayed per car-wash timezone. Money
   is always integer minor units + ISO currency code — never a float.
 - **Type-safe contract.** FastAPI OpenAPI is the source of truth; the web client
-  is generated, never hand-written.
-- **Realtime board** via Supabase Realtime, gated by Postgres RLS.
+  is generated into `packages/shared`, never hand-written.
+- **Realtime board** via Supabase Realtime, gated by Postgres RLS, with
+  optimistic UI that reconciles against the authoritative server rows.
+
+## What ships today (operator MVP)
+
+- **Live boxes board** — Supabase Realtime on `orders`/`boxes`, optimistic
+  create/close/cancel/payment that patches the TanStack Query cache by id and
+  reconciles (no flicker, no doubles), washer chips, queue display.
+- **Plate-first order intake** — a single flow that starts from the license
+  plate, autofills client + car from a plate lookup, and needs only a car type
+  for a walk-in; live server-computed price preview; optional box preselect when
+  started from a board card.
+- **Orders list & detail** — paginated, filtered list; detail with the money
+  breakdown (subtotal / discount / total), payments, close and cancel actions.
+- **Shift control** — open/close with till reconciliation (opening float →
+  counted cash → expected + variance) and cash movements (expense / payout /
+  collection / deposit).
+- **Admin** — services, packages, car types, the per-car-type **price matrix**,
+  and boxes, all with archive → restore; **staff & roles** with invite, role
+  change, and removal (managers manage only washers at their own car wash).
+- **License plate component** — country-aware, with a Kazakhstan format and a
+  generic fallback, rendered on the board, orders, detail, and intake.
+- **Cross-cutting UX** — i18n `en`/`ru`/`kk`, light/dark theme, a collapsible
+  sidebar shell, and a consistent error dialog that maps stable backend error
+  codes to localized messages and actions.
 
 ## Stack
 
@@ -46,8 +77,10 @@ docs/         # architecture, roadmap, conventions
 ## Documentation
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system design, data model, tenancy, i18n.
-- [docs/ROADMAP.md](docs/ROADMAP.md) — the phased plan (start here to build).
+- [docs/ROADMAP.md](docs/ROADMAP.md) — the phased plan and what has shipped.
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — git, commits, code style, AI execution protocol.
+- [docs/DB.md](docs/DB.md) — the canonical schema reference (models + migrations).
+- [docs/UI.md](docs/UI.md) — the binding UI/UX design-system standard.
 
 ## Getting started
 
@@ -99,6 +132,16 @@ pnpm format:api:check             # ruff format --check
 pnpm typecheck:api                # mypy (strict)
 pnpm test:api                     # pytest
 ```
+
+## Deployment
+
+The target hosting is Vercel for both apps and Supabase (Frankfurt) for
+Postgres + Auth + Realtime. The API Vercel function is pinned to **`fra1`** next
+to the database (`apps/api/vercel.json`) and runs on **Fluid Compute** so a warm
+instance reuses the connection pool built in the FastAPI lifespan handler.
+Wiring the production deploy pipeline, running migrations against prod, and
+publishing the public URLs is **Phase 7** — those URLs will be listed here once
+that phase ships.
 
 ## Conventions
 
