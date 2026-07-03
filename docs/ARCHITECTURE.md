@@ -1,6 +1,7 @@
 # Architecture
 
-> Status: living document. Last updated at project bootstrap.
+> Status: living document. Reconciled with the shipped operator MVP (Phases
+> 0–4d, migrations `0001`–`0020`).
 > Audience: humans and AI agents building this system. Read this before writing code.
 
 CarsWash is a multi-tenant SaaS for managing car-wash networks. It is the
@@ -78,8 +79,8 @@ The owner of a car-wash network is the top tenant. Locations under it are
 operationally isolated, but the owner can roll up analytics across all of them.
 
 ```
-organization  (the network / owner account; holds currency, default locale, plan)
-   └── car_wash  (a physical location; holds its own timezone)
+organization  (the network / owner account; holds default_currency, default locale, plan)
+   └── car_wash  (a physical location; holds its own currency, timezone, country)
           ├── boxes
           ├── shifts
           ├── orders ─ order_services
@@ -132,10 +133,19 @@ into every handler. **No query touches operational tables without it.**
 - **API auth:** FastAPI verifies the Supabase JWT (signature + claims) on every
   request via a dependency. It extracts `sub` (auth user id), then loads
   `memberships` to build the `TenantContext`.
-- **Authorization:** role-based capability checks in the app layer. A small
-  capability matrix maps `role → allowed actions` (e.g. only `manager`/`owner`
-  may close an order or edit pricing). Granular per-permission flags (like the
-  old `cw_finish_order`) are a post-MVP refinement.
+- **Authorization:** role-based capability checks in the app layer. A capability
+  matrix (`app/auth/capabilities.py`) maps `role → allowed actions` as stable
+  codes (e.g. `orders.close`, `pricing.edit`, `users.manage`); routes gate writes
+  with `dependencies=[Depends(require_capability(...))]` (`app/auth/guards.py`),
+  and `GET /me` surfaces the caller's capability codes so the web can mirror the
+  matrix in the UI. Reads are open in-scope; writes are gated. `washer` is
+  read-only (`orders.view`) in the web MVP.
+  - **`users.manage` nuance:** the capability opens the door for `manager`,
+    `org_admin`, and `owner`, but a `manager` may manage **only washers at their
+    own active car wash** — that narrowing is enforced in the members endpoints,
+    not by the capability alone. `org_admin`/`owner` manage staff org-wide.
+  - Granular per-permission flags (like the old `cw_finish_order`) remain a
+    post-MVP refinement.
 
 > Phone/SMS-OTP login and granular permissions are explicitly deferred. The auth
 > module is isolated so swapping/extending the method later is local.
@@ -144,14 +154,16 @@ into every handler. **No query touches operational tables without it.**
 
 ## 5. Data model (MVP)
 
-Canonical, normalized, locale-agnostic. Names below are illustrative; final
-column names are fixed in the Alembic migrations (Phase 1).
+Canonical, normalized, locale-agnostic. This section is the conceptual model;
+the **canonical column-level reference is `docs/DB.md`** (kept in sync with
+migrations `0001`–`0020`). Where the two differ, DB.md wins.
 
 **Tenancy & identity**
-- `organizations` — `id`, `name`, `currency` (ISO 4217), `default_locale`,
-  `plan`, `created_at`.
+- `organizations` — `id`, `name`, `default_currency` (ISO 4217; the fallback a
+  new car wash inherits), `default_locale`, `plan`, `created_at`.
 - `car_washes` — `id`, `organization_id`, `name`, `timezone` (IANA, e.g.
-  `Asia/Almaty`), `address`, `is_active`.
+  `Asia/Almaty`), **`currency` (ISO 4217, the operative currency)**, **`country`
+  (ISO 3166-1 alpha-2, drives plate rendering)**, `address`, `is_active`.
 - `profiles` — mirror of `auth.users`: `id`, `full_name`, `locale`, `avatar_url`.
 - `memberships` — see §3.
 
@@ -162,21 +174,44 @@ column names are fixed in the Alembic migrations (Phase 1).
   (or per org with overrides — decided in Phase 1).
 - `packages`, `package_services`, `package_prices` — bundles by car type.
 
+Catalog entities (`car_types`, `services`, `packages`) and `boxes` are **soft
+archived** via an `is_active` flag rather than deleted; the API exposes matching
+**restore** endpoints so an archived entity can be brought back.
+
 **Operations**
 - `boxes` — `id`, `car_wash_id`, `name`, `status` (`free` | `busy`), `active_order_id`.
 - `shifts` — `id`, `car_wash_id`, `opened_by`, `opened_at`, `closed_at` (UTC).
-- `clients` — `id`, `organization_id`, `name`, `phone`.
-- `cars` — `id`, `plate`, `car_type_id`, `model`/`brand` (free text MVP).
+- `clients` — `id`, `organization_id`, `name`, `phone`, `kind` (`walkin` |
+  `regular` | `corporate`). Deduped per org by phone.
+- `cars` — `id`, `organization_id`, `plate`, `car_type_id`, `brand`/`model`
+  (free text MVP). Deduped per org by normalized plate.
 - `client_cars` — link.
-- `orders` — `id`, `car_wash_id`, `box_id`, `shift_id`, `client_car_id`,
-  `status` (`queued` | `in_progress` | `done` | `cancelled`),
-  `price_amount_minor`, `currency`, `discount_pct`, `created_by`,
+- `orders` — `id`, `car_wash_id`, `box_id`, `shift_id`, **`client_car_id`
+  (nullable — walk-ins)**, **`plate` (nullable, for anonymous walk-ins)**,
+  `car_type_id` (snapshots the body class used for pricing), **`number`
+  (per-car-wash monotonic receipt number)**, `status` (`queued` | `in_progress`
+  | `done` | `cancelled`), an explicit **money breakdown** `subtotal_minor` /
+  `discount_amount_minor` / `total_minor` with `discount_type` and
+  `authorized_by` (discount provenance), `currency` (snapshotted at sale time),
+  `payment_status` (denormalized cache, see below), `created_by`, `finished_by`,
   `started_at`, `finished_at` (UTC), `package_id` (nullable).
 - `order_services` — `order_id`, `service_id`, `unit_amount_minor`, `qty`.
+- `order_washers` — `order_id`, `user_id`, `share_bps`, `earned_amount_minor`
+  (payroll snapshotted at sale time so historical pay never moves).
+- `payments` — first-class money against an order (`method`, `kind`,
+  `amount_minor`, `currency`); several per order (mixed tender, prepay + top-up).
+  They are the **source of truth** for `orders.payment_status`; a refund is a row
+  with `kind='refund'` and a positive amount, never a negative payment.
+- `cash_movements` — non-sale cash events during a shift (expense / payout /
+  collection / deposit). `shifts` also carry the till fields (opening float,
+  counted cash, expected close).
+- `car_wash_order_counters` — per-wash allocator for `orders.number`.
 
-**Money rule:** any monetary column is `*_amount_minor` (BIGINT) and always
-travels with a `currency` (inherited from the organization). Never a float,
-never a bare number.
+**Money rule:** any monetary column is `*_amount_minor` (BIGINT, `>= 0`).
+Catalog/price amounts resolve their currency from the **car wash's `currency`**;
+orders **snapshot** `currency` at sale time so historical totals never shift.
+Never a float, never a bare number. The order breakdown holds an invariant CHECK
+`total_minor = subtotal_minor - discount_amount_minor`.
 
 **Status model:** box status is derived from its active order; order status is
 the source of truth. Queue = orders with status `queued` for a busy box; closing
@@ -246,11 +281,19 @@ First-class, from day one. The system must run for any country/language/currency
   file — no code changes.
 - The API returns **stable codes**, never localized prose: enum values
   (`order.status = "queued"`), and machine error codes
-  (`error.code = "shift.not_open"`). The web maps codes → localized strings.
+  (`error.code = "shift.not_open"`, `auth.forbidden`). The web maps codes →
+  localized strings.
 - Validation errors carry field + code, not a sentence.
+- **Error-UX standard (Phase 4d):** the web funnels order / shift / admin write
+  failures through one consistent error dialog (`components/ui/error-dialog.tsx`,
+  fed by `lib/action-error.ts`) that reads the backend's stable `error.code`,
+  renders the localized message + actions from the catalogs, and falls back to a
+  generic localized message for an uncoded error.
 
 **Currency**
-- Set on the `organization` (owner account). Stored as ISO 4217 code.
+- Operative currency lives on the **`car_wash`**; `organizations.default_currency`
+  is the fallback a new car wash inherits. Stored as ISO 4217 code; orders
+  snapshot it at sale time.
 - All amounts are integer minor units. Formatting happens on the edge with
   `Intl.NumberFormat(locale, { style: 'currency', currency })`.
 
