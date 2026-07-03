@@ -83,7 +83,11 @@ def test_car_plate_dedup_within_org_but_not_across_orgs() -> None:
             # The same plate in a different org is allowed.
             _insert_car(conn, org2, ct2, "ABC 123")
 
-            count = conn.execute(sa.text("SELECT count(*) FROM cars")).scalar()
+            # Count only this test's rows — the shared dev DB may hold real cars.
+            count = conn.execute(
+                sa.text("SELECT count(*) FROM cars WHERE organization_id IN (:org1, :org2)"),
+                {"org1": org1, "org2": org2},
+            ).scalar()
             assert count == 2
         finally:
             trans.rollback()
