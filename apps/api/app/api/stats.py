@@ -5,7 +5,13 @@ owner): revenue, order and car counts, average ticket, the paid/unpaid/credit
 split, the payment-method breakdown, cancellations, average wash duration, and the
 by-service / by-package / by-washer / by-car-type / timeseries cuts. A manager is
 scoped to their single active car wash (``X-Car-Wash-Id``); an owner drills into
-any wash they can see. The organization-wide rollup lives alongside these.
+any wash they can see.
+
+The organization rollup (``stats.view_org`` → org_admin / owner only) returns one
+row per accessible car wash — **each with its own currency** — plus network totals
+**grouped by currency** (the model allows washes in different currencies, so a
+total is never summed across them). Each wash evaluates the same local date range
+in its own timezone.
 
 Money is BIGINT minor units; currency is snapshotted on the order. Date ranges are
 half-open ``[from 00:00, (to+1) 00:00)`` interpreted in the **car wash's IANA
@@ -18,11 +24,12 @@ from __future__ import annotations
 
 import datetime
 import uuid
+from collections.abc import Sequence
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Numeric, Text, case, cast, func, select
+from sqlalchemy import Numeric, Text, and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -43,6 +50,7 @@ from app.models.tenancy import Profile
 router = APIRouter(prefix="/stats", tags=["stats"])
 
 _view = require_capability(Capability.STATS_VIEW)
+_view_org = require_capability(Capability.STATS_VIEW_ORG)
 
 
 # --- time-range helpers -------------------------------------------------------
@@ -189,6 +197,34 @@ class TimeseriesOut(BaseModel):
     to: datetime.date
     points: list[TimeseriesPoint]
     load: list[LoadCell]
+
+    model_config = {"populate_by_name": True}
+
+
+class OrgWashRow(BaseModel):
+    car_wash_id: uuid.UUID
+    name: str
+    currency: str
+    revenue_minor: int
+    orders: int
+    cars_washed: int
+    avg_ticket_minor: int
+    cancelled: int
+
+
+class CurrencyTotal(BaseModel):
+    currency: str
+    revenue_minor: int
+    orders: int
+    cars_washed: int
+
+
+class OrgSummary(BaseModel):
+    from_: datetime.date = Field(serialization_alias="from")
+    to: datetime.date
+    washes: list[OrgWashRow]
+    # Network totals GROUPED BY currency — never summed across currencies.
+    totals: list[CurrencyTotal]
 
     model_config = {"populate_by_name": True}
 
@@ -520,3 +556,94 @@ async def timeseries(
         ],
         load=[LoadCell(dow=int(d), hour=int(h), orders=int(count)) for d, h, count in load_rows],
     )
+
+
+# --- organization rollup ------------------------------------------------------
+
+
+async def _org_rollup(
+    session: AsyncSession,
+    washes: Sequence[CarWashRef],
+    from_date: datetime.date,
+    to_date: datetime.date,
+) -> tuple[list[OrgWashRow], list[CurrencyTotal]]:
+    # Per-wash UTC bounds (each wash interprets the date range in its own tz).
+    bounds = {cw.id: _utc_bounds(from_date, to_date, cw.timezone) for cw in washes}
+    scope = or_(
+        *[
+            and_(
+                Order.car_wash_id == cw.id,
+                Order.created_at >= bounds[cw.id][0],
+                Order.created_at < bounds[cw.id][1],
+            )
+            for cw in washes
+        ]
+    )
+
+    done_rows = (
+        await session.execute(
+            select(
+                Order.car_wash_id,
+                func.count(Order.id),
+                func.coalesce(func.sum(Order.total_minor), 0),
+                func.count(func.distinct(_vehicle_key())),
+            )
+            .where(Order.status == OrderStatus.done, scope)
+            .group_by(Order.car_wash_id)
+        )
+    ).all()
+    cancelled_rows = (
+        await session.execute(
+            select(Order.car_wash_id, func.count(Order.id))
+            .where(Order.status == OrderStatus.cancelled, scope)
+            .group_by(Order.car_wash_id)
+        )
+    ).all()
+
+    done_by_wash = {cw_id: (int(c), int(rev), int(cars)) for cw_id, c, rev, cars in done_rows}
+    cancelled_by_wash = {cw_id: int(c) for cw_id, c in cancelled_rows}
+
+    rows: list[OrgWashRow] = []
+    totals: dict[str, CurrencyTotal] = {}
+    for cw in washes:
+        orders_count, revenue, cars = done_by_wash.get(cw.id, (0, 0, 0))
+        rows.append(
+            OrgWashRow(
+                car_wash_id=cw.id,
+                name=cw.name,
+                currency=cw.currency,
+                revenue_minor=revenue,
+                orders=orders_count,
+                cars_washed=cars,
+                avg_ticket_minor=revenue // orders_count if orders_count else 0,
+                cancelled=cancelled_by_wash.get(cw.id, 0),
+            )
+        )
+        bucket = totals.setdefault(
+            cw.currency,
+            CurrencyTotal(currency=cw.currency, revenue_minor=0, orders=0, cars_washed=0),
+        )
+        bucket.revenue_minor += revenue
+        bucket.orders += orders_count
+        bucket.cars_washed += cars
+
+    return rows, sorted(totals.values(), key=lambda t: t.currency)
+
+
+@router.get("/org-summary", response_model=OrgSummary, dependencies=[Depends(_view_org)])
+async def org_summary(
+    from_: datetime.date | None = Query(default=None, alias="from"),
+    to: datetime.date | None = Query(default=None),
+    ctx: TenantContext = Depends(get_tenant_context),
+    session: AsyncSession = Depends(get_session),
+) -> OrgSummary:
+    washes = ctx.car_washes
+    # Default the range to today in the first wash's timezone (a sensible anchor);
+    # each wash still evaluates the same local dates in its own timezone below.
+    anchor_tz = washes[0].timezone if washes else "UTC"
+    today = _today_in(anchor_tz)
+    from_date = from_ or today
+    to_date = to or today
+
+    rows, totals = await _org_rollup(session, washes, from_date, to_date)
+    return OrgSummary(from_=from_date, to=to_date, washes=rows, totals=totals)
