@@ -16,12 +16,13 @@
 | 2 | Auth & tenancy | Supabase Auth, JWT verify, TenantContext, login | auth | ✅ done |
 | 3 | Backend core API | Boxes, pricing, clients/cars, orders+queue, shifts, roles | api | ✅ done |
 | 4 | Frontend core | Live board, order intake, lists, shifts, admin, i18n | web | ✅ done (4a–4d) |
-| 5 | Stats & dashboard | Per-wash + cross-wash (owner) analytics | stats | ⏳ next |
+| 5 | Stats & dashboard | Per-wash + cross-wash (owner) analytics | stats | ✅ done |
 | 6 | Hardening | RLS audit, e2e, a11y, errors, observability, security | quality | ⏳ planned |
 | 7 | Deploy MVP | Vercel web+api, Supabase prod, smoke tests | **MVP** | ⏳ planned |
 | 8+ | Post-MVP | CRM, booking, push, mobile (Expo), AI/ANPR | growth | later |
 
-**MVP = Phases 0–7.** The operator app (Phases 0–4d) is shipped; **5–7 remain**.
+**MVP = Phases 0–7.** The operator app (Phases 0–4d) and the statistics
+dashboard (Phase 5) are shipped; **6–7 remain**.
 
 ---
 
@@ -59,8 +60,19 @@ numbers, including passes that were not in the original plan but proved needed:
     actions) + **staff & roles** management (invite / role change / removal).
   - Test-isolation fix for plate dedup against the shared dev DB (#20).
 
-The per-phase specs below are the original plan; Phases 0–4 are now **done** as
-logged above. Phases **5–7** and the post-MVP outline remain the forward plan.
+- **Phase 5 — Stats & dashboard.** Tenant-scoped aggregation endpoints
+  (`/stats/summary`, `/by-service`, `/by-package`, `/by-car-type`, `/by-washer`,
+  `/timeseries`) gated by a new `stats.view` capability, plus an owner/org_admin
+  `/stats/org-summary` (`stats.view_org`) that rolls up per wash and totals
+  **grouped by currency**. Date ranges are interpreted in each wash's IANA
+  timezone; money stays minor-unit + snapshotted currency. The web `/stats`
+  dashboard adds date-range presets, mono stat tiles, themed Recharts (timeseries,
+  payment split, by-service/by-washer bars, weekday × hour heatmap), and the
+  owner-only network comparison view — all with skeleton/empty/error states and
+  `en`/`ru`/`kk` parity.
+
+The per-phase specs below are the original plan; Phases 0–5 are now **done** as
+logged above. Phases **6–7** and the post-MVP outline remain the forward plan.
 
 ---
 
@@ -326,7 +338,10 @@ feat(web): add boxes and washers/roles administration
 
 ## Phase 5 — Stats & dashboard
 
-> **Status: ⏳ Next — not started.** First remaining phase toward the MVP.
+> **Status: ✅ Done.** Per-wash aggregation endpoints + the owner cross-wash
+> rollup (grouped by currency), and the `/stats` dashboard with presets, tiles,
+> themed charts, and the network comparison view. Capabilities: `stats.view`
+> (manager+) and `stats.view_org` (owner / org_admin).
 
 **Objective.** Analytics at two levels: a single car wash, and the owner's
 cross-wash rollup over the whole organization.

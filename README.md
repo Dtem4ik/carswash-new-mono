@@ -7,11 +7,12 @@ cross-location analytics for network owners.
 > A 2026 rebuild of an older Nuxt 2 / Express / MySQL product. We keep the
 > domain concept and rebuild on a modern, locale-agnostic, type-safe stack.
 
-**Status:** operator MVP complete through **Phase 4d** — the full operator-facing
+**Status:** operator MVP complete through **Phase 5** — the full operator-facing
 app (frontend + backend) is shipped: live board, order lifecycle, shifts &
-till, catalog/pricing admin, and staff & roles. Remaining before the MVP tag:
-**Phase 5** (stats & dashboards), **Phase 6** (hardening — full RLS audit, e2e,
-a11y, observability), and **Phase 7** (production deploy). See
+till, catalog/pricing admin, staff & roles, and the **statistics dashboard**
+(per-wash analytics plus the owner's cross-wash network rollup). Remaining
+before the MVP tag: **Phase 6** (hardening — full RLS audit, e2e, a11y,
+observability) and **Phase 7** (production deploy). See
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Highlights
@@ -46,6 +47,13 @@ a11y, observability), and **Phase 7** (production deploy). See
 - **Admin** — services, packages, car types, the per-car-type **price matrix**,
   and boxes, all with archive → restore; **staff & roles** with invite, role
   change, and removal (managers manage only washers at their own car wash).
+- **Statistics dashboard** — date-range presets (today / yesterday / 7 / 30 /
+  month) + custom range in the car-wash timezone; tiles (revenue, orders, cars,
+  avg ticket, cash/cashless, avg duration) and themed Recharts (revenue+orders
+  timeseries, payment-method split, top services, by-washer, weekday × hour load
+  heatmap). Owners also get a **network rollup** — a per-wash comparison with
+  totals **grouped by currency** (never summed across currencies). Managers see
+  only their own wash; washers have no access.
 - **License plate component** — country-aware, with a Kazakhstan format and a
   generic fallback, rendered on the board, orders, detail, and intake.
 - **Cross-cutting UX** — i18n `en`/`ru`/`kk`, light/dark theme, a collapsible
