@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ChartColumn,
   LayoutGrid,
   type LucideIcon,
   Receipt,
@@ -25,9 +26,11 @@ import { hasAdminAccess } from "@/lib/admin-access";
 import { useTenant } from "@/lib/tenant-context";
 
 interface NavItem {
-  key: "board" | "orders" | "shift" | "admin";
+  key: "board" | "orders" | "shift" | "stats" | "admin";
   href: string;
   icon: LucideIcon;
+  /** A single capability that gates the item (e.g. stats → `stats.view`). */
+  capability?: string;
   /** Admin is capability-gated (manager+); a washer never sees it. */
   requiresAdmin?: boolean;
 }
@@ -36,6 +39,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { key: "board", href: "/board", icon: LayoutGrid },
   { key: "orders", href: "/orders", icon: Receipt },
   { key: "shift", href: "/shift", icon: Timer },
+  { key: "stats", href: "/stats", icon: ChartColumn, capability: "stats.view" },
   { key: "admin", href: "/admin", icon: Settings, requiresAdmin: true },
 ];
 
@@ -64,6 +68,8 @@ export function AppSidebar() {
             <SidebarMenu aria-label={t("sectionLabel")}>
               {NAV_ITEMS.map((item) => {
                 if (item.requiresAdmin && !canAdmin) return null;
+                if (item.capability && !hasCapability(item.capability))
+                  return null;
                 const Icon = item.icon;
                 const active =
                   pathname === item.href ||

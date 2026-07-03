@@ -54,6 +54,16 @@
   --color-pay-credit: var(--pay-credit);
   --color-pay-refunded: var(--pay-refunded);
 
+  /* Chart palette — drawn from the status/accent hues; tuned per theme below.
+   * Charts reference these as `var(--color-chart-*)` so they re-theme with the
+   * app (light + dark) and never hard-code a color. */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-grid: var(--chart-grid);
+
   /* Status tones — soft tint (pill bg) + deep ink (pill label, AA on its tint). */
   --color-tone-green-bg: var(--tone-green-bg);
   --color-tone-green-fg: var(--tone-green-fg);
@@ -150,6 +160,14 @@
   --tone-violet-bg: oklch(0.955 0.03 300);
   --tone-violet-fg: oklch(0.45 0.15 300);
 
+  /* Chart palette (light) — accent blue, green, amber, violet, teal + grid. */
+  --chart-1: oklch(0.53 0.205 257); /* accent blue — revenue */
+  --chart-2: oklch(0.6 0.13 155); /* green — orders / positive */
+  --chart-3: oklch(0.72 0.15 70); /* amber */
+  --chart-4: oklch(0.56 0.16 300); /* violet */
+  --chart-5: oklch(0.58 0.06 200); /* teal / slate */
+  --chart-grid: oklch(0.922 0.01 256); /* axis + gridline, matches --border */
+
   /* License plate face — fixed in both themes (NOT overridden in .dark). A real
    * plate is a light panel with dark ink; this stays legible on a dark canvas. */
   --plate-face: oklch(0.985 0.003 247); /* near-white plate surface */
@@ -213,6 +231,14 @@
   --tone-rose-fg: oklch(0.84 0.12 18);
   --tone-violet-bg: oklch(0.33 0.07 300);
   --tone-violet-fg: oklch(0.84 0.12 300);
+
+  /* Chart palette (dark) — brighter so lines/bars stay legible on deep ink. */
+  --chart-1: oklch(0.66 0.18 256);
+  --chart-2: oklch(0.72 0.15 158);
+  --chart-3: oklch(0.8 0.15 80);
+  --chart-4: oklch(0.7 0.15 300);
+  --chart-5: oklch(0.7 0.07 200);
+  --chart-grid: oklch(1 0 0 / 12%);
 
   --sidebar: oklch(0.215 0.018 264);
   --sidebar-foreground: oklch(0.97 0.005 247);

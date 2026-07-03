@@ -34,6 +34,7 @@
     "board": "Board",
     "orders": "Orders",
     "shift": "Shift",
+    "stats": "Statistics",
     "admin": "Admin",
     "comingSoon": "Soon"
   },
@@ -406,6 +407,84 @@
       "removeTitle": "Remove member",
       "removeConfirm": "Remove {name} from the team? Their account is kept; only their access here is removed.",
       "removeCta": "Remove"
+    }
+  },
+  "stats": {
+    "title": "Statistics",
+    "subtitle": "Revenue, orders, and load for this car wash",
+    "noAccessTitle": "No access",
+    "noAccessHint": "You don't have permission to view statistics for this car wash.",
+    "empty": "No data in this range",
+    "emptyHint": "Try a different date range, or take some orders first.",
+    "loadError": "Could not load statistics",
+    "range": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "7 days",
+      "last30": "30 days",
+      "month": "This month",
+      "custom": "Custom",
+      "from": "From",
+      "to": "To",
+      "apply": "Apply",
+      "label": "Date range"
+    },
+    "tabs": {
+      "wash": "This car wash",
+      "network": "Network"
+    },
+    "tiles": {
+      "revenue": "Revenue",
+      "orders": "Orders",
+      "cars": "Cars washed",
+      "avgTicket": "Average ticket",
+      "cashSplit": "Cash / cashless",
+      "cash": "Cash",
+      "cashless": "Cashless",
+      "avgDuration": "Average duration",
+      "cancelledNote": "{count, plural, =0 {no cancellations} one {# cancelled} other {# cancelled}}",
+      "paidNote": "{paid} paid · {unpaid} due · {credit} credit"
+    },
+    "charts": {
+      "revenueOrders": "Revenue & orders",
+      "revenue": "Revenue",
+      "orders": "Orders",
+      "byService": "Top services",
+      "byWasher": "By washer",
+      "paymentSplit": "Payment methods",
+      "load": "Load by weekday & hour",
+      "loadHint": "Completed orders by weekday and hour, in the car wash timezone",
+      "noData": "No data in this range",
+      "earned": "Earned"
+    },
+    "network": {
+      "title": "Network overview",
+      "subtitle": "Per-car-wash comparison across the organization",
+      "colWash": "Car wash",
+      "colRevenue": "Revenue",
+      "colOrders": "Orders",
+      "colCars": "Cars",
+      "colAvg": "Avg ticket",
+      "colCancelled": "Cancelled",
+      "totals": "Network totals",
+      "totalsHint": "Grouped by currency — never summed across currencies",
+      "empty": "No car washes to compare",
+      "emptyHint": "Add a second car wash to see the network rollup."
+    },
+    "duration": {
+      "hm": "{hours} h {minutes} min",
+      "m": "{minutes} min",
+      "s": "{seconds} s",
+      "none": "—"
+    },
+    "weekdaysShort": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
     }
   },
   "errors": {
