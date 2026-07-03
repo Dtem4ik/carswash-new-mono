@@ -633,6 +633,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stats/by-car-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** By Car Type */
+        get: operations["by_car_type_stats_by_car_type_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/by-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** By Package */
+        get: operations["by_package_stats_by_package_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/by-service": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** By Service */
+        get: operations["by_service_stats_by_service_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/by-washer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** By Washer */
+        get: operations["by_washer_stats_by_washer_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/org-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Org Summary */
+        get: operations["org_summary_stats_org_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_stats_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stats/timeseries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeseries */
+        get: operations["timeseries_stats_timeseries_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -815,6 +934,34 @@ export interface components {
             /** Phone */
             phone: string | null;
         };
+        /** CollectionOut */
+        CollectionOut: {
+            /** Currency */
+            currency: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Items */
+            items: components["schemas"]["NamedCount"][];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
+        /** CurrencyTotal */
+        CurrencyTotal: {
+            /** Cars Washed */
+            cars_washed: number;
+            /** Currency */
+            currency: string;
+            /** Orders */
+            orders: number;
+            /** Revenue Minor */
+            revenue_minor: number;
+        };
         /** DiscountIn */
         DiscountIn: {
             /** Amount Minor */
@@ -849,6 +996,15 @@ export interface components {
             model?: string | null;
             /** Plate */
             plate?: string | null;
+        };
+        /** LoadCell */
+        LoadCell: {
+            /** Dow */
+            dow: number;
+            /** Hour */
+            hour: number;
+            /** Orders */
+            orders: number;
         };
         /** MeResponse */
         MeResponse: {
@@ -909,6 +1065,37 @@ export interface components {
          * @enum {string}
          */
         MembershipRole: "owner" | "org_admin" | "manager" | "washer";
+        /**
+         * MethodBreakdown
+         * @description Net payments (payment − refund) by tender, in minor units.
+         */
+        MethodBreakdown: {
+            /** Bonus Minor */
+            bonus_minor: number;
+            /** Card Minor */
+            card_minor: number;
+            /** Cash Minor */
+            cash_minor: number;
+            /** Transfer Minor */
+            transfer_minor: number;
+        };
+        /**
+         * NamedCount
+         * @description A catalog/entity row: how many times it sold and the revenue it drove.
+         */
+        NamedCount: {
+            /** Count */
+            count: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Revenue Minor */
+            revenue_minor: number;
+        };
         /** OrderCreate */
         OrderCreate: {
             /**
@@ -1164,6 +1351,45 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** OrgSummary */
+        OrgSummary: {
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Totals */
+            totals: components["schemas"]["CurrencyTotal"][];
+            /** Washes */
+            washes: components["schemas"]["OrgWashRow"][];
+        };
+        /** OrgWashRow */
+        OrgWashRow: {
+            /** Avg Ticket Minor */
+            avg_ticket_minor: number;
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Car Wash Id
+             * Format: uuid
+             */
+            car_wash_id: string;
+            /** Cars Washed */
+            cars_washed: number;
+            /** Currency */
+            currency: string;
+            /** Name */
+            name: string;
+            /** Orders */
+            orders: number;
+            /** Revenue Minor */
+            revenue_minor: number;
         };
         /** OrganizationOut */
         OrganizationOut: {
@@ -1428,6 +1654,73 @@ export interface components {
              */
             user_id: string;
         };
+        /** StatsSummary */
+        StatsSummary: {
+            /** Avg Duration Seconds */
+            avg_duration_seconds: number | null;
+            /** Avg Ticket Minor */
+            avg_ticket_minor: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Cars Washed */
+            cars_washed: number;
+            /** Credit Minor */
+            credit_minor: number;
+            /** Currency */
+            currency: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Orders */
+            orders: number;
+            /** Paid Minor */
+            paid_minor: number;
+            payments: components["schemas"]["MethodBreakdown"];
+            /** Revenue Minor */
+            revenue_minor: number;
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+            /** Unpaid Minor */
+            unpaid_minor: number;
+        };
+        /** TimeseriesOut */
+        TimeseriesOut: {
+            /** Bucket */
+            bucket: string;
+            /** Currency */
+            currency: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Load */
+            load: components["schemas"]["LoadCell"][];
+            /** Points */
+            points: components["schemas"]["TimeseriesPoint"][];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
+        /** TimeseriesPoint */
+        TimeseriesPoint: {
+            /**
+             * Bucket
+             * Format: date-time
+             */
+            bucket: string;
+            /** Orders */
+            orders: number;
+            /** Revenue Minor */
+            revenue_minor: number;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1440,6 +1733,39 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** WasherCollectionOut */
+        WasherCollectionOut: {
+            /** Currency */
+            currency: string;
+            /**
+             * From
+             * Format: date
+             */
+            from: string;
+            /** Items */
+            items: components["schemas"]["WasherStat"][];
+            /**
+             * To
+             * Format: date
+             */
+            to: string;
+        };
+        /** WasherStat */
+        WasherStat: {
+            /** Earned Minor */
+            earned_minor: number;
+            /** Name */
+            name: string | null;
+            /** Orders */
+            orders: number;
+            /** Revenue Minor */
+            revenue_minor: number;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
     };
     responses: never;
@@ -2985,6 +3311,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_car_type_stats_by_car_type_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_package_stats_by_package_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_service_stats_by_service_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_washer_stats_by_washer_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WasherCollectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    org_summary_stats_org_summary_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_stats_summary_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatsSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeseries_stats_timeseries_get: {
+        parameters: {
+            query?: {
+                bucket?: string;
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: {
+                "X-Car-Wash-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimeseriesOut"];
                 };
             };
             /** @description Validation Error */
