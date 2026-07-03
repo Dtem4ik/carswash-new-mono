@@ -9,23 +9,64 @@
 
 ## Phase overview
 
-| # | Phase | Goal | Ships |
-|---|-------|------|-------|
-| 0 | Foundations | Monorepo, tooling, CI, docs, empty runnable apps | infra |
-| 1 | Data model | Postgres schema, Alembic migrations, RLS, seed | db |
-| 2 | Auth & tenancy | Supabase Auth, JWT verify, TenantContext, login | auth |
-| 3 | Backend core API | Boxes, pricing, clients/cars, orders+queue, shifts, roles | api |
-| 4 | Frontend core | Live board, order intake, lists, shifts, admin, i18n | web |
-| 5 | Stats & dashboard | Per-wash + cross-wash (owner) analytics | stats |
-| 6 | Hardening | RLS audit, e2e, a11y, errors, observability, security | quality |
-| 7 | Deploy MVP | Vercel web+api, Supabase prod, smoke tests | **MVP** |
-| 8+ | Post-MVP | CRM, booking, push, mobile (Expo), AI/ANPR | growth |
+| # | Phase | Goal | Ships | Status |
+|---|-------|------|-------|--------|
+| 0 | Foundations | Monorepo, tooling, CI, docs, empty runnable apps | infra | ✅ done |
+| 1 | Data model | Postgres schema, Alembic migrations, RLS, seed | db | ✅ done |
+| 2 | Auth & tenancy | Supabase Auth, JWT verify, TenantContext, login | auth | ✅ done |
+| 3 | Backend core API | Boxes, pricing, clients/cars, orders+queue, shifts, roles | api | ✅ done |
+| 4 | Frontend core | Live board, order intake, lists, shifts, admin, i18n | web | ✅ done (4a–4d) |
+| 5 | Stats & dashboard | Per-wash + cross-wash (owner) analytics | stats | ⏳ next |
+| 6 | Hardening | RLS audit, e2e, a11y, errors, observability, security | quality | ⏳ planned |
+| 7 | Deploy MVP | Vercel web+api, Supabase prod, smoke tests | **MVP** | ⏳ planned |
+| 8+ | Post-MVP | CRM, booking, push, mobile (Expo), AI/ANPR | growth | later |
 
-**MVP = Phases 0–7.**
+**MVP = Phases 0–7.** The operator app (Phases 0–4d) is shipped; **5–7 remain**.
+
+---
+
+## Delivery log (shipped)
+
+The plan below was executed one phase at a time. What actually merged, with PR
+numbers, including passes that were not in the original plan but proved needed:
+
+- **Phase 0 — Foundations** (#1). Polyglot monorepo, `mise`/`pnpm`/`uv`, Biome +
+  Ruff + mypy, Lefthook + commitlint, CI; both apps run and pass the gate.
+- **Phase 1 — Data model** (#2), plus **1.5 schema refinements** (#3) and
+  **1.6 money/cash/payroll & integrity foundations** (#4). Full schema through
+  migration `0020`, native enums, RLS on `orders`/`boxes`, seed, and the money
+  breakdown / payments / shift-till / order-number / walk-in foundations.
+- **Phase 2 — Auth & tenancy** (#5). Supabase JWT verify (ES256 via JWKS,
+  HS256 fallback), `TenantContext` from memberships, `GET /me`, web login +
+  guards + car-wash switcher, and the role→capability matrix.
+- **Phase 3 — Backend core API** (#6 catalog/pricing/boxes/lookup/shift-open,
+  #7 order lifecycle & money). Tenant-scoped endpoints with the create→queue and
+  close→promote state machine, server-side pricing, and **archive → restore**
+  endpoints for car types / services / packages / boxes.
+- **Phase 4 — Frontend core** — delivered in sub-phases plus several unplanned
+  passes:
+  - **4a** (#9) — design system, i18n (`en`/`ru`/`kk`), app shell, live board.
+  - *Unplanned:* UI revamp / calm-clarity design system (#10), full-bleed
+    full-height shell (#11), **collapsible sidebar** with icon mode (#12).
+  - **4b** (#13) — operator order flow (intake, list, detail) & shift control.
+  - *Unplanned:* country-aware **license plate** component, KZ + generic
+    fallback (#14), backed by `car_washes.country` (migration `0020`).
+  - **4c** (#15) — Admin: catalog, **price matrix**, boxes.
+  - *Unplanned perf:* API function pinned to **`fra1`** next to the DB (#16);
+    **optimistic UI** + warm DB connection reuse / Fluid Compute (#18).
+  - *Unplanned UX:* plate-first **intake** flow + box preselect (#17).
+  - **4d** (#19) — **error-UX standard** (stable codes → localized messages &
+    actions) + **staff & roles** management (invite / role change / removal).
+  - Test-isolation fix for plate dedup against the shared dev DB (#20).
+
+The per-phase specs below are the original plan; Phases 0–4 are now **done** as
+logged above. Phases **5–7** and the post-MVP outline remain the forward plan.
 
 ---
 
 ## Phase 0 — Foundations
+
+> **Status: ✅ Done** (#1) — runnable monorepo with tooling, gates, and CI.
 
 **Objective.** A clean polyglot monorepo where `web` and `api` each start and
 say "hello", with all quality gates and conventions wired before any feature.
@@ -71,6 +112,10 @@ docs(repo): add root readme and env examples
 ---
 
 ## Phase 1 — Data model
+
+> **Status: ✅ Done** (#2, refined by #3 and #4) — schema through migration
+> `0020`, RLS on `orders`/`boxes`, seed, and money/cash/payroll/integrity
+> foundations. See `docs/DB.md`.
 
 **Objective.** The full canonical schema with migrations, the tenancy tables,
 RLS for realtime-exposed tables, and seed data for local development.
@@ -119,6 +164,9 @@ docs(db): add schema reference and erd
 
 ## Phase 2 — Auth & tenancy
 
+> **Status: ✅ Done** (#5) — Supabase JWT verify, `TenantContext`, `GET /me`,
+> web login/guards/switcher, and the role→capability matrix.
+
 **Objective.** Real login and a `TenantContext` enforced on every request.
 
 **Scope (in).** Supabase Auth (email+password) enabled; web login/logout +
@@ -162,6 +210,10 @@ test(tenancy): cover isolation and role capabilities
 ---
 
 ## Phase 3 — Backend core API
+
+> **Status: ✅ Done** (#6 catalog/pricing/boxes/lookup/shift-open, #7 order
+> lifecycle & money) — plus archive → restore endpoints for the catalog and
+> boxes.
 
 **Objective.** All MVP business endpoints, typed via OpenAPI, tenant-scoped,
 tested. This is where the old `orders.js` logic is reborn — cleanly.
@@ -218,6 +270,10 @@ test(orders): cover queue promotion, pricing, and shift gating
 
 ## Phase 4 — Frontend core
 
+> **Status: ✅ Done — sub-phases 4a–4d** (#9, #13, #15, #19) plus the unplanned
+> passes logged above (UI revamp #10–#12, license plate #14, fra1 pin #16,
+> intake UX #17, optimistic UI + warm pool #18). The operator app is shipped.
+
 **Objective.** The operator-facing app: a live boxes board and the full order
 lifecycle, fully internationalized.
 
@@ -269,6 +325,8 @@ feat(web): add boxes and washers/roles administration
 ---
 
 ## Phase 5 — Stats & dashboard
+
+> **Status: ⏳ Next — not started.** First remaining phase toward the MVP.
 
 **Objective.** Analytics at two levels: a single car wash, and the owner's
 cross-wash rollup over the whole organization.
