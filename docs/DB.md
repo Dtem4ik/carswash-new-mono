@@ -5,7 +5,11 @@ The canonical schema for CarsWash: SQLAlchemy 2.0 models in
 implements ARCHITECTURE.md §5, with the decisions taken in Phase 1, the
 corrective refinements from Phase 1.5 (migrations `0005`–`0010`), and the money /
 cash / payroll / integrity foundations from Phase 1.6 (migrations `0011`–`0017`,
-recorded in `docs/ai/phase-1.6-decisions.md`).
+recorded in `docs/ai/phase-1.6-decisions.md`). Three later migrations complete
+the current head (`0020`): `0018` auto-creates a `profiles` row for each new
+`auth.users` (AFTER INSERT trigger, `SECURITY DEFINER`); `0019` publishes
+`orders`/`boxes` to the `supabase_realtime` publication with `REPLICA IDENTITY
+FULL`; `0020` adds `car_washes.country`.
 
 ## Conventions
 
@@ -39,7 +43,7 @@ recorded in `docs/ai/phase-1.6-decisions.md`).
 | table | key columns | notes |
 |-------|-------------|-------|
 | `organizations` | `name`, `default_currency CHAR(3)`, `default_locale`, `plan`, `created_at`, `updated_at` | the network / owner account |
-| `car_washes` | `organization_id→`, `name`, `timezone` (IANA), `currency CHAR(3)`, `address?`, `is_active`, `created_at`, `updated_at` | a physical location |
+| `car_washes` | `organization_id→`, `name`, `timezone` (IANA), `currency CHAR(3)`, `country CHAR(2)` (ISO 3166-1 alpha-2, default `KZ`; drives plate rendering), `address?`, `is_active`, `created_at`, `updated_at` | a physical location |
 | `profiles` | `id = auth.users.id`, `full_name?`, `locale?`, `avatar_url?` | mirror of Supabase `auth.users` |
 | `memberships` | `user_id→auth.users`, `organization_id→`, `car_wash_id→?` (nullable), `role` | links a user to an org / location |
 
@@ -197,6 +201,9 @@ uv run --directory apps/api python -m scripts.seed
 uv run --directory apps/api pytest
 ```
 
-The runtime app connects through `POSTGRES_URL` (the Supavisor transaction
-pooler) with prepared statements disabled; Alembic always uses the direct
-connection for DDL.
+The runtime app's connection strategy is selectable via `DB_POOL_MODE` (see
+ARCHITECTURE §9): the default **`warm`** keeps a pool over the direct/session
+connection (`POSTGRES_URL_NON_POOLING`) with prepared statements on — best for a
+persistent server and Vercel Fluid Compute; **`serverless`** uses the Supavisor
+transaction pooler (`POSTGRES_URL`) with `NullPool` and prepared statements
+disabled. Alembic always uses the direct connection for DDL.
