@@ -30,6 +30,10 @@ class Capability:
     CASH_RECORD = "cash.record"
     CLIENTS_MANAGE = "clients.manage"
     REPORTS_VIEW = "reports.view"
+    # Per-car-wash statistics dashboard (manager sees only their own wash).
+    STATS_VIEW = "stats.view"
+    # The organization-wide cross-wash rollup (owner / org_admin only).
+    STATS_VIEW_ORG = "stats.view_org"
     USERS_MANAGE = "users.manage"
     CAR_WASH_MANAGE = "car_wash.manage"
 
@@ -59,13 +63,17 @@ _MANAGER: frozenset[str] = _WASHER | frozenset(
         Capability.CASH_RECORD,
         Capability.CLIENTS_MANAGE,
         Capability.REPORTS_VIEW,
+        Capability.STATS_VIEW,
         Capability.USERS_MANAGE,
     }
 )
 
 # Org admins additionally manage car washes across the org (and staff org-wide,
-# without the manager's washer-only / single-location restriction).
-_ORG_ADMIN: frozenset[str] = _MANAGER | frozenset({Capability.CAR_WASH_MANAGE})
+# without the manager's washer-only / single-location restriction) and can see
+# the cross-wash statistics rollup.
+_ORG_ADMIN: frozenset[str] = _MANAGER | frozenset(
+    {Capability.CAR_WASH_MANAGE, Capability.STATS_VIEW_ORG}
+)
 
 # Owner has the full set (org admin + everything reserved for ownership today).
 _OWNER: frozenset[str] = _ORG_ADMIN
