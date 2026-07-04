@@ -22,6 +22,7 @@ from sqlalchemy import Table
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.config import settings
+from app.db import sync_dsn
 from app.models import (
     Box,
     CarType,
@@ -49,11 +50,7 @@ def _sync_url() -> str:
     raw = settings.postgres_url_non_pooling
     if not raw:
         raise RuntimeError("POSTGRES_URL_NON_POOLING is not configured")
-    scheme, _, rest = raw.partition("://")
-    url = f"postgresql+psycopg://{rest}"
-    if "sslmode=" not in url:
-        url += ("&" if "?" in url else "?") + "sslmode=require"
-    return url
+    return sync_dsn(raw)
 
 
 def _upsert(conn: sa.Connection, table: Table, rows: list[dict[str, Any]]) -> None:
@@ -316,6 +313,55 @@ def seed_demo_users(engine: sa.Engine) -> list[dict[str, str]] | None:
         )
 
     return creds
+
+
+def seed_demo_users_local(engine: sa.Engine) -> None:
+    """Offline equivalent of :func:`seed_demo_users` for a local test database.
+
+    The live path provisions the demo owner/manager/washer through the Supabase
+    Auth admin API; a local ephemeral Postgres has no GoTrue service, so we
+    insert the ``auth.users`` rows directly (the 0018 trigger backfills each
+    ``profiles`` row) and link their memberships. Deterministic ids keep it
+    idempotent. Used only by the pytest bootstrap (see tests/conftest.py); never
+    run against the live database.
+    """
+    org_id = sid("org", "shiny")
+    scope_to_car_wash = {"org": None, "cw_almaty": sid("cw", "almaty")}
+
+    profile_rows: list[dict[str, Any]] = []
+    membership_rows: list[dict[str, Any]] = []
+    with engine.begin() as conn:
+        for demo in DEMO_USERS:
+            user_id = sid("user", demo["email"])
+            conn.execute(
+                sa.text(
+                    "INSERT INTO auth.users (id, email) VALUES (:id, :email)"
+                    " ON CONFLICT (id) DO NOTHING"
+                ),
+                {"id": user_id, "email": demo["email"]},
+            )
+            profile_rows.append({"id": user_id, "full_name": demo["full_name"], "locale": "ru"})
+            membership_rows.append(
+                {
+                    "id": sid("membership", demo["email"]),
+                    "user_id": user_id,
+                    "organization_id": org_id,
+                    "car_wash_id": scope_to_car_wash[demo["scope"]],
+                    "role": demo["role"],
+                }
+            )
+        stmt = pg_insert(Profile.__table__).values(profile_rows)
+        conn.execute(
+            stmt.on_conflict_do_update(
+                index_elements=["id"],
+                set_={"full_name": stmt.excluded.full_name, "locale": stmt.excluded.locale},
+            )
+        )
+        conn.execute(
+            pg_insert(Membership.__table__)
+            .values(membership_rows)
+            .on_conflict_do_nothing(index_elements=["id"])
+        )
 
 
 def main() -> None:

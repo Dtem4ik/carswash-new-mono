@@ -34,6 +34,24 @@ _WARM_MAX_OVERFLOW = 10
 _WARM_POOL_RECYCLE_SECONDS = 1800
 
 
+def is_local_url(raw: str) -> bool:
+    """Whether ``raw`` points at a local, plaintext Postgres (no SSL).
+
+    A local ephemeral Postgres (docker-compose.test.yml, a CI service container,
+    or a native dev instance) does not speak SSL, whereas the Supabase pooler /
+    direct connection always does. We key off the host (``localhost`` /
+    ``127.0.0.1``) or an explicit ``sslmode=disable`` so the connection code
+    picks the right SSL policy in either mode.
+    """
+    lowered = raw.lower()
+    return (
+        "@localhost" in lowered
+        or "@127.0.0.1" in lowered
+        or "@postgres" in lowered  # docker-compose service hostname
+        or "sslmode=disable" in lowered
+    )
+
+
 def _async_url(raw: str) -> str:
     """Normalize a Postgres URL to the asyncpg driver scheme.
 
@@ -48,6 +66,26 @@ def _async_url(raw: str) -> str:
     return base.split("?", 1)[0]
 
 
+def async_ssl(raw: str) -> ssl.SSLContext | bool:
+    """asyncpg ``ssl`` connect-arg for ``raw``: a context for remote, ``False``
+    for a local plaintext Postgres (which would reject an SSL handshake)."""
+    return False if is_local_url(raw) else _ssl_context()
+
+
+def sync_dsn(raw: str) -> str:
+    """A psycopg (sync) SQLAlchemy URL for Alembic/seed/test DDL.
+
+    SSL is required for the remote Supabase connection and disabled for a local
+    plaintext Postgres. An explicit ``sslmode`` in ``raw`` is preserved.
+    """
+    _, _, rest = raw.partition("://")
+    url = f"postgresql+psycopg://{rest}"
+    if "sslmode=" not in url:
+        mode = "disable" if is_local_url(raw) else "require"
+        url += ("&" if "?" in url else "?") + f"sslmode={mode}"
+    return url
+
+
 def _ssl_context() -> ssl.SSLContext:
     # Encrypt the connection without enforcing certificate verification against
     # the pooler/host name.
@@ -59,8 +97,6 @@ def _ssl_context() -> ssl.SSLContext:
 
 def create_engine() -> AsyncEngine:
     """Build the async engine for the runtime, per ``settings.db_pool_mode``."""
-    ssl_ctx = _ssl_context()
-
     if settings.db_pool_mode == "serverless":
         if not settings.postgres_url:
             raise RuntimeError("POSTGRES_URL is not configured")
@@ -68,7 +104,7 @@ def create_engine() -> AsyncEngine:
         # (Supavisor transaction mode does not support them).
         return create_async_engine(
             _async_url(settings.postgres_url),
-            connect_args={"statement_cache_size": 0, "ssl": ssl_ctx},
+            connect_args={"statement_cache_size": 0, "ssl": async_ssl(settings.postgres_url)},
             poolclass=NullPool,
         )
 
@@ -78,7 +114,7 @@ def create_engine() -> AsyncEngine:
     if direct:
         return create_async_engine(
             _async_url(direct),
-            connect_args={"ssl": ssl_ctx},
+            connect_args={"ssl": async_ssl(direct)},
             pool_size=_WARM_POOL_SIZE,
             max_overflow=_WARM_MAX_OVERFLOW,
             pool_pre_ping=True,
@@ -89,7 +125,7 @@ def create_engine() -> AsyncEngine:
         raise RuntimeError("POSTGRES_URL is not configured")
     return create_async_engine(
         _async_url(settings.postgres_url),
-        connect_args={"statement_cache_size": 0, "ssl": ssl_ctx},
+        connect_args={"statement_cache_size": 0, "ssl": async_ssl(settings.postgres_url)},
         pool_size=_WARM_POOL_SIZE,
         max_overflow=_WARM_MAX_OVERFLOW,
         pool_pre_ping=True,

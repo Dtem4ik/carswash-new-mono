@@ -13,6 +13,7 @@ from alembic import context
 from sqlalchemy import create_engine
 
 from app.config import settings
+from app.db import sync_dsn
 from app.models import Base
 
 config = context.config
@@ -20,15 +21,15 @@ target_metadata = Base.metadata
 
 
 def _sync_url() -> str:
-    """Direct (non-pooled) URL normalized to the psycopg driver, SSL required."""
+    """Direct (non-pooled) URL normalized to the psycopg driver.
+
+    SSL is required for the remote Supabase connection and disabled for a local
+    plaintext Postgres (see ``app.db.sync_dsn``).
+    """
     raw = settings.postgres_url_non_pooling
     if not raw:
         raise RuntimeError("POSTGRES_URL_NON_POOLING is not configured")
-    scheme, _, rest = raw.partition("://")
-    url = f"postgresql+psycopg://{rest}"
-    if "sslmode=" not in url:
-        url += ("&" if "?" in url else "?") + "sslmode=require"
-    return url
+    return sync_dsn(raw)
 
 
 # Expression (functional) indexes are created in raw SQL and are not

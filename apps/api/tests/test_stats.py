@@ -11,7 +11,6 @@ a DB / JWT secret.
 
 from __future__ import annotations
 
-import ssl
 import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -25,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
-from app.db import _async_url
+from app.db import _async_url, async_ssl, sync_dsn
 from app.deps import get_session
 from app.main import app
 
@@ -76,17 +75,10 @@ OUT_RANGE = "2026-06-20 12:00:00+00"
 DAY = "2026-06-15"
 
 
-def _ssl_ctx() -> ssl.SSLContext:
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    return ctx
-
-
 async def _session_override() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(
         _async_url(settings.postgres_url or ""),
-        connect_args={"statement_cache_size": 0, "ssl": _ssl_ctx()},
+        connect_args={"statement_cache_size": 0, "ssl": async_ssl(settings.postgres_url or "")},
         poolclass=NullPool,
     )
     try:
@@ -101,11 +93,7 @@ client = TestClient(app)
 
 
 def _sync_engine() -> sa.Engine:
-    raw = settings.postgres_url_non_pooling or ""
-    url = "postgresql+psycopg://" + raw.split("://", 1)[1]
-    if "sslmode=" not in url:
-        url += ("&" if "?" in url else "?") + "sslmode=require"
-    return sa.create_engine(url, future=True)
+    return sa.create_engine(sync_dsn(settings.postgres_url_non_pooling or ""), future=True)
 
 
 def _teardown(conn: sa.Connection) -> None:
