@@ -9,7 +9,6 @@ membership FK holds. Skipped without a DB / JWT secret.
 
 from __future__ import annotations
 
-import ssl
 import time
 import uuid
 from collections.abc import AsyncIterator, Iterator
@@ -22,9 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
-from app.db import _async_url
+from app.db import _async_url, async_ssl, sync_dsn
 from app.deps import get_session
 from app.main import app
+from app.rate_limit import invite_limiter
 from app.services import supabase_admin
 
 _db_ready = bool(settings.postgres_url and settings.supabase_jwt_secret)
@@ -67,17 +67,10 @@ IDS = {
 _ALL_USERS = ("admin_a", "manager_a", "washer1", "washer2", "washer3", "owner_b", "cand1", "cand2")
 
 
-def _ssl_ctx() -> ssl.SSLContext:
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    return ctx
-
-
 async def _session_override() -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(
         _async_url(settings.postgres_url or ""),
-        connect_args={"statement_cache_size": 0, "ssl": _ssl_ctx()},
+        connect_args={"statement_cache_size": 0, "ssl": async_ssl(settings.postgres_url or "")},
         poolclass=NullPool,
     )
     try:
@@ -92,11 +85,7 @@ client = TestClient(app)
 
 
 def _sync_engine() -> sa.Engine:
-    raw = settings.postgres_url_non_pooling or ""
-    url = "postgresql+psycopg://" + raw.split("://", 1)[1]
-    if "sslmode=" not in url:
-        url += ("&" if "?" in url else "?") + "sslmode=require"
-    return sa.create_engine(url, future=True)
+    return sa.create_engine(sync_dsn(settings.postgres_url_non_pooling or ""), future=True)
 
 
 def _teardown(conn: sa.Connection) -> None:
@@ -179,6 +168,12 @@ def _fixtures() -> Iterator[None]:
     with engine.begin() as conn:
         _teardown(conn)
     engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _reset_invite_rate_limiter() -> None:
+    """Isolate the shared in-memory limiter so invite tests don't accrue hits."""
+    invite_limiter.reset()
 
 
 @pytest.fixture(autouse=True)
@@ -408,3 +403,24 @@ def test_org_admin_removes_member() -> None:
     resp = client.get("/members", headers=_headers(IDS["admin_a"]))
     emails = {m["email"] for m in resp.json()}
     assert "washer2@carswash-test.com" not in emails
+
+
+# --- rate limiting ------------------------------------------------------------
+
+
+def test_member_invite_is_rate_limited(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Tighten the shared limiter to a small window for a deterministic trip.
+    monkeypatch.setattr(invite_limiter, "max_requests", 2)
+    invite_limiter.reset()
+    body = {"email": "rl@carswash-test.com", "role": "washer", "car_wash_id": str(IDS["cw_a1"])}
+    headers = _headers(IDS["admin_a"])
+
+    # The first `max_requests` invites pass the limiter (their own status is
+    # irrelevant here — a repeat email may 409); the next one is refused.
+    for _ in range(2):
+        assert client.post("/members", json=body, headers=headers).status_code != 429
+
+    resp = client.post("/members", json=body, headers=headers)
+    assert resp.status_code == 429
+    assert resp.json()["detail"]["code"] == "rate_limited"
+    assert resp.headers.get("Retry-After") == str(invite_limiter.window_seconds)
