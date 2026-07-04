@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import boxes, catalog, lookup, me, members, orders, pricing, shifts, stats
 from app.config import settings
 from app.deps import dispose_engine, init_engine
+from app.observability import install_observability
 
 
 @asynccontextmanager
@@ -30,6 +31,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+
+# Request ids, structured access logs, and request-id-tagged error bodies.
+install_observability(app)
 
 # The web calls the API cross-origin with a Bearer token + X-Car-Wash-Id header.
 # MVP: allow all origins (no cookies are used cross-site); tighten in Phase 7.
