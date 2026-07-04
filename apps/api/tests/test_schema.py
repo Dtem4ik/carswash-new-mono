@@ -13,6 +13,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 
 from app.config import settings
+from app.db import sync_dsn
 
 pytestmark = pytest.mark.skipif(
     not settings.postgres_url_non_pooling,
@@ -20,17 +21,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _sync_url() -> str:
-    raw = settings.postgres_url_non_pooling or ""
-    scheme, _, rest = raw.partition("://")
-    url = f"postgresql+psycopg://{rest}"
-    if "sslmode=" not in url:
-        url += ("&" if "?" in url else "?") + "sslmode=require"
-    return url
-
-
 def _engine() -> sa.Engine:
-    return sa.create_engine(_sync_url(), future=True)
+    return sa.create_engine(sync_dsn(settings.postgres_url_non_pooling or ""), future=True)
 
 
 def _make_org(conn: sa.Connection, name: str = "Org") -> uuid.UUID:

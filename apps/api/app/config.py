@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     postgres_url: str | None = None
     postgres_url_non_pooling: str | None = None
 
+    # Local ephemeral test database (docker-compose.test.yml / a native Postgres).
+    # When set, the pytest bootstrap points every DB suite at this single
+    # plaintext endpoint (no SSL), applies the Supabase shims, runs the
+    # migrations + seed, and runs the whole suite locally — instead of the live
+    # Frankfurt Supabase pooler. See tests/conftest.py and docs/ai/phase-6a.
+    test_database_url: str | None = None
+
     # Runtime connection strategy (see app/db.py):
     # - "warm" (default): a long-lived, kept-warm pool over the direct/session
     #   connection, with prepared statements enabled. Best for a persistent
@@ -49,6 +56,12 @@ class Settings(BaseSettings):
 
     # Expected audience claim on Supabase-issued access tokens.
     supabase_jwt_audience: str = "authenticated"
+
+    # In-memory rate limit for auth-sensitive endpoints (member invite). Modest
+    # per-instance defaults, env-tunable; platform-level (edge/WAF) limiting
+    # arrives with the deploy phase (Phase 7). See app/rate_limit.py.
+    rate_limit_invite_max: int = 10
+    rate_limit_invite_window_seconds: int = 60
 
 
 settings = Settings()
