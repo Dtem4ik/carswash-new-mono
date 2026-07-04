@@ -24,11 +24,13 @@ from app.auth.tenancy import TenantContext, get_tenant_context
 from app.deps import get_session
 from app.models.enums import MembershipRole
 from app.models.tenancy import CarWash, Membership, Profile
+from app.rate_limit import rate_limit_invite
 from app.services import supabase_admin
 
 router = APIRouter(tags=["members"])
 
 _manage = Depends(require_capability(Capability.USERS_MANAGE))
+_invite_rate_limit = Depends(rate_limit_invite)
 
 _ORG_LEVEL_ROLES = {MembershipRole.owner, MembershipRole.org_admin}
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -180,7 +182,7 @@ async def list_members(
     "/members",
     response_model=MemberInviteOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[_manage],
+    dependencies=[_invite_rate_limit, _manage],
 )
 async def invite_member(
     body: MemberInvite,
