@@ -147,31 +147,46 @@ actual write moment.
 
 ## Tenant isolation (RLS)
 
-Only the realtime-exposed tables carry RLS — `orders` and `boxes` — because the
-web subscribes to them directly via Supabase Realtime. The REST API path is
-guarded in the application layer (Phase 2+); full RLS coverage of every tenant
-table is Phase 6.
+**As of Phase 6a, RLS is enabled on every tenant table** (defense in depth).
+Phase 1 (migration 0004) covered only the realtime-exposed `orders`/`boxes`;
+migration 0021 extends membership-gated `SELECT` policies to all remaining
+tenant tables. RLS protects the anon/`authenticated` client path (Supabase
+Realtime today, any direct read tomorrow). The REST API connects as the table
+**owner** and therefore **bypasses RLS** — the application layer's tenant scoping
+(Phase 2+) remains the primary control for API traffic, with RLS behind it.
 
-A `SECURITY DEFINER` helper resolves the car washes the current Supabase user
-may see:
+Two `SECURITY DEFINER` helpers resolve what the current Supabase user may see:
 
 ```sql
-public.auth_user_car_wash_ids() RETURNS SETOF uuid
+public.auth_user_car_wash_ids() RETURNS SETOF uuid   -- 0004
 -- org-level memberships (car_wash_id IS NULL) -> every car wash in the org
--- location-level memberships               -> that single car wash
+-- location-level memberships                  -> that single car wash
 -- keyed off auth.uid() (the JWT 'sub')
+
+public.auth_user_org_ids() RETURNS SETOF uuid        -- 0021
+-- the organizations the user is a member of (for the org-scoped tables)
 ```
 
-Each table grants `SELECT` to the `authenticated` role and enforces:
+Each table grants `SELECT` to the `authenticated` role and enforces a policy
+using whichever tenant key it carries — `car_wash_id`, `organization_id`, its own
+`id`, or a parent lookup for the join tables:
 
 ```sql
+-- car-wash-scoped (shifts, payments, service_prices, …)
 CREATE POLICY <table>_select_by_membership ON public.<table>
     FOR SELECT TO authenticated
     USING (car_wash_id IN (SELECT public.auth_user_car_wash_ids()));
+-- org-scoped (car_types, services, clients, memberships, …)
+    USING (organization_id IN (SELECT public.auth_user_org_ids()));
+-- join tables resolve the tenant through the parent (e.g. order_services → orders)
 ```
 
 ### Proof of isolation & integrity
 
+- `apps/api/tests/test_rls_coverage.py` — builds two isolated tenants and, under
+  each owner's `authenticated` context, asserts **zero cross-tenant leakage on
+  every tenant table**, then asserts the owner/service connection still sees both
+  (API bypass unaffected).
 - `apps/api/tests/test_rls.py` — a washer scoped to car wash A sees only car
   wash A's orders; an org owner sees both (queried under each user's
   `SET ROLE authenticated` + `request.jwt.claims.sub` context).
@@ -183,8 +198,10 @@ CREATE POLICY <table>_select_by_membership ON public.<table>
   (`total = subtotal - discount`), the payment + refund flow with `payment_status`,
   and an anonymous walk-in order (NULL `client_car_id` + `plate`).
 
-All run against the configured Postgres in rolled-back transactions and are
-skipped when no database is configured (e.g. CI without secrets).
+All run in rolled-back transactions. They target a **local ephemeral Postgres**
+when `TEST_DATABASE_URL` is set (the default for CI and the recommended local
+flow — see below), or the live Supabase database when only the Supabase env is
+present; with neither, the DB suites skip.
 
 ## Running
 
@@ -197,9 +214,22 @@ uv run --directory apps/api alembic check            # models vs DB drift
 # Idempotent dev seed (1 org, 2 car washes w/ currency, catalog, prices, boxes)
 uv run --directory apps/api python -m scripts.seed
 
-# Tests (RLS + schema refinements)
+# Tests against a LOCAL ephemeral Postgres (fast; no Supabase secrets needed)
+docker compose -f apps/api/docker-compose.test.yml up -d
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:55432/carswash_test \
+  uv run --directory apps/api pytest
+docker compose -f apps/api/docker-compose.test.yml down
+
+# Tests against the live Supabase database (no TEST_DATABASE_URL; uses .env)
 uv run --directory apps/api pytest
 ```
+
+`tests/conftest.py` bootstraps the local database once per session: it applies
+the Supabase shims the migrations assume (an `auth` schema + minimal
+`auth.users`, the `auth.uid()` stub, and the `anon`/`authenticated`/`service_role`
+roles), runs `alembic upgrade head`, and seeds reference + demo data. A stock
+`postgres:16` needs nothing else — which is why the same image works as a CI
+service container.
 
 The runtime app's connection strategy is selectable via `DB_POOL_MODE` (see
 ARCHITECTURE §9): the default **`warm`** keeps a pool over the direct/session
