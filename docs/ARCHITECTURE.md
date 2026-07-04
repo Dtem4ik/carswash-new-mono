@@ -226,15 +226,16 @@ Two complementary layers:
 
 1. **App layer (primary).** Every repository function requires a `TenantContext`
    and filters by `car_wash_id ∈ accessible_car_wash_ids` (and
-   `organization_id`). This is the main guarantee for all REST traffic.
-2. **Postgres RLS (for realtime).** Tables the web subscribes to directly
-   (`orders`, `boxes`) carry RLS policies that gate rows by the requesting
-   Supabase user's memberships, via a `SECURITY DEFINER` helper function
-   (`auth_user_car_wash_ids()`). This makes the realtime channel safe without
-   routing it through the API.
-
-> Full RLS coverage of all tables (defense-in-depth for the API path too) is a
-> hardening task in Phase 6.
+   `organization_id`). This is the main guarantee for all REST traffic. The API
+   connects as the DB **owner**, which bypasses RLS — so this layer is always the
+   effective control for API queries.
+2. **Postgres RLS (defense in depth, all tenant tables).** Since Phase 6a, RLS
+   is enabled on **every** tenant table with membership-gated `SELECT` policies,
+   via two `SECURITY DEFINER` helpers (`auth_user_car_wash_ids()`,
+   `auth_user_org_ids()`). This protects the anon/`authenticated` client path —
+   the realtime channel the web subscribes to directly (`orders`, `boxes`) and
+   any future direct read — without routing it through the API. Cross-tenant
+   denial across all tables is proven by `tests/test_rls_coverage.py`.
 
 ---
 

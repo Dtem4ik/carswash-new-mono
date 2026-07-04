@@ -376,6 +376,16 @@ test(stats): verify aggregations and tenant scoping
 
 **Objective.** Make the MVP production-trustworthy.
 
+> **Split into 6a + 6b.** **Phase 6a — DONE** (backend hardening): local
+> ephemeral test-DB infrastructure (the full API suite now runs against a
+> dockerized Postgres in CI on every PR, in ~15s vs. 5–7 min against the live
+> pooler), full RLS coverage on all tenant tables (migration 0021) with an
+> automated cross-tenant denial test, structured logging + request IDs, in-memory
+> rate limiting on auth-sensitive endpoints, and an authz audit
+> (`docs/ai/phase-6a-authz-audit.md`). **Phase 6b — remaining**: unified API
+> error model, Playwright e2e, accessibility pass, and the full security-review
+> sign-off.
+
 **Scope (in).** Full RLS audit (extend policies to all tenant tables as
 defense-in-depth); consistent API error model (codes + HTTP); input validation
 edges; Playwright e2e for login/create-order/close-order; accessibility pass
@@ -384,9 +394,10 @@ limiting on auth; a security review (authz on every endpoint, no IDOR, secrets
 hygiene).
 
 **Acceptance criteria.**
-- Every operational table has RLS; an automated test asserts cross-tenant denial.
-- e2e suite green. a11y has no critical violations on core screens.
-- Security checklist in `docs/` completed and signed off.
+- Every operational table has RLS; an automated test asserts cross-tenant denial. ✅ (6a)
+- Structured logging + request IDs; rate limiting on auth-sensitive endpoints. ✅ (6a)
+- e2e suite green. a11y has no critical violations on core screens. _(6b)_
+- Security checklist in `docs/` completed and signed off. _(authz audit done in 6a; full review 6b)_
 
 **Commit sequence.**
 ```

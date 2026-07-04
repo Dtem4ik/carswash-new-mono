@@ -7,20 +7,26 @@ cross-location analytics for network owners.
 > A 2026 rebuild of an older Nuxt 2 / Express / MySQL product. We keep the
 > domain concept and rebuild on a modern, locale-agnostic, type-safe stack.
 
-**Status:** operator MVP complete through **Phase 5** — the full operator-facing
-app (frontend + backend) is shipped: live board, order lifecycle, shifts &
-till, catalog/pricing admin, staff & roles, and the **statistics dashboard**
-(per-wash analytics plus the owner's cross-wash network rollup). Remaining
-before the MVP tag: **Phase 6** (hardening — full RLS audit, e2e, a11y,
-observability) and **Phase 7** (production deploy). See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** operator MVP complete through **Phase 5**, plus **Phase 6a**
+(backend hardening) — the full operator-facing app (frontend + backend) is
+shipped: live board, order lifecycle, shifts & till, catalog/pricing admin,
+staff & roles, and the **statistics dashboard** (per-wash analytics plus the
+owner's cross-wash network rollup). Phase 6a added a local ephemeral test
+database (the full API suite runs in CI on every PR in ~15s instead of minutes
+against the live pooler), full RLS coverage on every tenant table with an
+automated cross-tenant denial test, structured logging + request IDs, and rate
+limiting on auth-sensitive endpoints. Remaining before the MVP tag: **Phase 6b**
+(unified error model, e2e, a11y, security sign-off) and **Phase 7** (production
+deploy). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Highlights
 
 - **Three-level tenancy:** organization (network) → car washes (locations) →
   users with org- or location-scoped roles. Owners roll up across all their car
   washes; locations stay operationally isolated. Enforced in the app layer on
-  every operational query, and by Postgres RLS on the realtime-exposed tables.
+  every operational query, and by Postgres RLS on every tenant table (defense in
+  depth) — the API connects as owner and bypasses RLS, so RLS guards the
+  realtime/direct client path.
 - **Locale / currency / timezone independent.** Full i18n (next-intl, `en`/`ru`/
   `kk`), light/dark themes, currency set **per car wash** (org holds the default
   a new wash inherits), timestamps in UTC displayed per car-wash timezone. Money
