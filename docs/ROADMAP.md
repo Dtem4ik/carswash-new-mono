@@ -376,15 +376,18 @@ test(stats): verify aggregations and tenant scoping
 
 **Objective.** Make the MVP production-trustworthy.
 
-> **Split into 6a + 6b.** **Phase 6a — DONE** (backend hardening): local
+> **Split into 6a + 6b — both DONE.** **Phase 6a** (backend hardening): local
 > ephemeral test-DB infrastructure (the full API suite now runs against a
 > dockerized Postgres in CI on every PR, in ~15s vs. 5–7 min against the live
 > pooler), full RLS coverage on all tenant tables (migration 0021) with an
 > automated cross-tenant denial test, structured logging + request IDs, in-memory
 > rate limiting on auth-sensitive endpoints, and an authz audit
-> (`docs/ai/phase-6a-authz-audit.md`). **Phase 6b — remaining**: unified API
-> error model, Playwright e2e, accessibility pass, and the full security-review
-> sign-off.
+> (`docs/ai/phase-6a-authz-audit.md`). **Phase 6b** (frontend + sign-off):
+> Playwright e2e for the core operator journey against the real stack (gated on
+> secrets; a separate optional CI `e2e` job), an accessibility pass with
+> `@axe-core/playwright` (zero serious/critical on core screens in both themes),
+> web security headers (CSP-lite + framing/nosniff/referrer/permissions/HSTS),
+> dependency audits, and the full security review (`docs/ai/phase-6b-security-review.md`).
 
 **Scope (in).** Full RLS audit (extend policies to all tenant tables as
 defense-in-depth); consistent API error model (codes + HTTP); input validation
@@ -396,8 +399,10 @@ hygiene).
 **Acceptance criteria.**
 - Every operational table has RLS; an automated test asserts cross-tenant denial. ✅ (6a)
 - Structured logging + request IDs; rate limiting on auth-sensitive endpoints. ✅ (6a)
-- e2e suite green. a11y has no critical violations on core screens. _(6b)_
-- Security checklist in `docs/` completed and signed off. _(authz audit done in 6a; full review 6b)_
+- e2e suite green. a11y has no critical violations on core screens. ✅ (6b)
+- Security checklist in `docs/` completed and signed off. ✅ (authz audit in 6a; full review in 6b)
+
+**Phase 6 status: DONE.** Remaining before the MVP tag: **Phase 7** (deploy).
 
 **Commit sequence.**
 ```
