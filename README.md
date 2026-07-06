@@ -7,17 +7,22 @@ cross-location analytics for network owners.
 > A 2026 rebuild of an older Nuxt 2 / Express / MySQL product. We keep the
 > domain concept and rebuild on a modern, locale-agnostic, type-safe stack.
 
-**Status:** operator MVP complete through **Phase 5**, plus **Phase 6a**
-(backend hardening) — the full operator-facing app (frontend + backend) is
-shipped: live board, order lifecycle, shifts & till, catalog/pricing admin,
-staff & roles, and the **statistics dashboard** (per-wash analytics plus the
-owner's cross-wash network rollup). Phase 6a added a local ephemeral test
-database (the full API suite runs in CI on every PR in ~15s instead of minutes
-against the live pooler), full RLS coverage on every tenant table with an
-automated cross-tenant denial test, structured logging + request IDs, and rate
-limiting on auth-sensitive endpoints. Remaining before the MVP tag: **Phase 6b**
-(unified error model, e2e, a11y, security sign-off) and **Phase 7** (production
-deploy). See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** operator MVP complete through **Phase 6** (6a + 6b hardening) — the
+full operator-facing app (frontend + backend) is shipped: live board, order
+lifecycle, shifts & till, catalog/pricing admin, staff & roles, and the
+**statistics dashboard** (per-wash analytics plus the owner's cross-wash network
+rollup). Phase 6a added a local ephemeral test database (the full API suite runs
+in CI on every PR in ~15s instead of minutes against the live pooler), full RLS
+coverage on every tenant table with an automated cross-tenant denial test,
+structured logging + request IDs, and rate limiting on auth-sensitive endpoints.
+Phase 6b added **Playwright e2e** for the core operator journey against the real
+stack (a separate, secret-gated CI job), an **accessibility pass**
+(`@axe-core/playwright`, zero serious/critical on core screens in both themes),
+**web security headers** (CSP-lite + framing/nosniff/referrer/permissions/HSTS),
+dependency audits, and a full **security review**
+([docs/ai/phase-6b-security-review.md](docs/ai/phase-6b-security-review.md)).
+Remaining before the MVP tag: **Phase 7** (production deploy). See
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Highlights
 
@@ -141,11 +146,29 @@ enforces Conventional Commits. To run the full gate manually:
 pnpm lint                         # Biome (web + shared)
 pnpm typecheck                    # tsc --noEmit (web + shared)
 pnpm build:web                    # next build
+pnpm test:web                     # vitest (web logic/util)
 pnpm lint:api                     # ruff check
 pnpm format:api:check             # ruff format --check
 pnpm typecheck:api                # mypy (strict)
 pnpm test:api                     # pytest
 ```
+
+### End-to-end (Playwright)
+
+The core operator journey (login → open shift → walk-in order → payment → close
+→ reconciliation) is covered by Playwright against the **real** stack (a local
+API + the built web app, both talking to the live Supabase project), plus
+accessibility checks (`@axe-core/playwright`) on the core screens in both themes.
+
+```bash
+pnpm --filter web e2e             # boots the API + web, runs chromium specs
+E2E_WEB_DEV=1 pnpm --filter web e2e   # faster inner loop with `next dev`
+```
+
+It is **gated** on the Supabase env (`apps/web/.env.local`) and the demo
+credentials being present — absent them (or in CI without secrets) it skips
+cleanly. In CI it runs as a separate, secret-gated `e2e` job; the `web`/`api`
+jobs are unaffected. See the [security review](docs/ai/phase-6b-security-review.md).
 
 ## Deployment
 
