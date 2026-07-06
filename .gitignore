@@ -11,3 +11,9 @@ dist/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
+
+# Playwright e2e artifacts
+playwright-report/
+test-results/
+blob-report/
+apps/web/e2e/.auth/
