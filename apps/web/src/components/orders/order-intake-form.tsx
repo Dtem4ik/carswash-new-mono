@@ -818,7 +818,10 @@ export function OrderIntakeForm() {
                   <FormItem>
                     <Select value={field.value} onValueChange={field.onChange}>
                       <FormControl>
-                        <SelectTrigger className="h-9 w-full">
+                        <SelectTrigger
+                          className="h-9 w-full"
+                          aria-label={t("box")}
+                        >
                           <SelectValue placeholder={t("selectBox")}>
                             {(value) =>
                               (boxes.data ?? []).find((b) => b.id === value)
