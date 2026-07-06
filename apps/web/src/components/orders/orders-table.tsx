@@ -96,14 +96,17 @@ export function OrdersTable() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
-          <Field label={t("status")}>
+          <Field label={t("status")} htmlFor="orders-filter-status">
             <Select
               value={filters.status || "all"}
               onValueChange={(v) =>
                 patch({ status: (!v || v === "all" ? "" : v) as StatusFilter })
               }
             >
-              <SelectTrigger className="h-9 w-full sm:w-40">
+              <SelectTrigger
+                id="orders-filter-status"
+                className="h-9 w-full sm:w-40"
+              >
                 <SelectValue>
                   {(v) =>
                     v === "all" || !v ? t("allStatuses") : tStatus(v as string)
@@ -121,14 +124,17 @@ export function OrdersTable() {
             </Select>
           </Field>
 
-          <Field label={t("box")}>
+          <Field label={t("box")} htmlFor="orders-filter-box">
             <Select
               value={filters.boxId || "all"}
               onValueChange={(v) =>
                 patch({ boxId: !v || v === "all" ? "" : v })
               }
             >
-              <SelectTrigger className="h-9 w-full sm:w-40">
+              <SelectTrigger
+                id="orders-filter-box"
+                className="h-9 w-full sm:w-40"
+              >
                 <SelectValue>
                   {(v) =>
                     v === "all" || !v
@@ -149,16 +155,18 @@ export function OrdersTable() {
             </Select>
           </Field>
 
-          <Field label={t("from")}>
+          <Field label={t("from")} htmlFor="orders-filter-from">
             <Input
+              id="orders-filter-from"
               type="date"
               value={filters.from}
               onChange={(e) => patch({ from: e.target.value })}
               className="h-9 w-full sm:w-40"
             />
           </Field>
-          <Field label={t("to")}>
+          <Field label={t("to")} htmlFor="orders-filter-to">
             <Input
+              id="orders-filter-to"
               type="date"
               value={filters.to}
               onChange={(e) => patch({ to: e.target.value })}
@@ -343,14 +351,18 @@ export function OrdersTable() {
 
 function Field({
   label,
+  htmlFor,
   children,
 }: {
   label: string;
+  htmlFor: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="grid gap-1.5">
-      <Label className="text-muted-foreground text-xs">{label}</Label>
+      <Label htmlFor={htmlFor} className="text-muted-foreground text-xs">
+        {label}
+      </Label>
       {children}
     </div>
   );
