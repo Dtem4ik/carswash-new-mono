@@ -20,6 +20,32 @@ class Settings(BaseSettings):
     app_name: str = "CarsWash API"
     env: str = "development"
 
+    # CORS allow-list. The web calls the API cross-origin with a Bearer token +
+    # X-Car-Wash-Id header (no cookies / ambient credentials). In production the
+    # allow-list is set from the environment (CORS_ORIGINS, comma-separated) to
+    # the known web origins (production + preview). The defaults below keep local
+    # development working out of the box. Accepts a comma-separated string or a
+    # JSON list; a single "*" disables the allow-list (dev escape hatch).
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    # Optional regex matching dynamic origins (e.g. Vercel preview deployments,
+    # whose hostnames carry a per-deploy hash and can't be enumerated). Applied
+    # by Starlette in addition to the static allow-list above.
+    cors_origin_regex: str | None = None
+
+    @property
+    def cors_allow_origins(self) -> list[str]:
+        """Parse ``cors_origins`` into a de-duplicated, order-preserving list."""
+        raw = (self.cors_origins or "").strip()
+        if not raw:
+            return []
+        parts = [p.strip() for p in raw.split(",")]
+        seen: dict[str, None] = {}
+        for p in parts:
+            if p:
+                seen.setdefault(p, None)
+        return list(seen)
+
     # Database. Optional so the app (and CI) can import settings without a DB;
     # consumers that need a connection assert presence at use time.
     postgres_url: str | None = None

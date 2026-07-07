@@ -36,10 +36,16 @@ app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 install_observability(app)
 
 # The web calls the API cross-origin with a Bearer token + X-Car-Wash-Id header.
-# MVP: allow all origins (no cookies are used cross-site); tighten in Phase 7.
+# Authentication rides in the Authorization header, not cookies, so no ambient
+# credentials cross the origin — allow_credentials stays False and a hostile
+# origin cannot ride a user's session. The allow-list is env-driven
+# (CORS_ORIGINS); a single "*" restores the permissive dev behaviour.
+_cors_origins = settings.cors_allow_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
