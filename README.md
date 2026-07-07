@@ -7,7 +7,17 @@ cross-location analytics for network owners.
 > A 2026 rebuild of an older Nuxt 2 / Express / MySQL product. We keep the
 > domain concept and rebuild on a modern, locale-agnostic, type-safe stack.
 
-**Status:** operator MVP complete through **Phase 6** (6a + 6b hardening) — the
+**Status:** 🚀 **Deployed — MVP shipped (Phases 0–7).** Live in production on
+Vercel (`fra1`) + Supabase (Frankfurt):
+[web](https://carswash-web.vercel.app) · [api](https://carswash-api.vercel.app).
+Phase 7 wired the production deploy end-to-end: env across environments, the web
+functions pinned to `fra1`, an env-driven **CORS allow-list**, a **migrations
+job** that runs `alembic upgrade head` on push to `main` before the deploys land,
+and a [deployment runbook + rollback procedure](docs/RUNBOOK.md). The full
+sign-in → shift → order → payment → close → reconciliation → stats journey was
+validated against production.
+
+The operator MVP was completed through **Phase 6** (6a + 6b hardening) — the
 full operator-facing app (frontend + backend) is shipped: live board, order
 lifecycle, shifts & till, catalog/pricing admin, staff & roles, and the
 **statistics dashboard** (per-wash analytics plus the owner's cross-wash network
@@ -21,8 +31,8 @@ stack (a separate, secret-gated CI job), an **accessibility pass**
 **web security headers** (CSP-lite + framing/nosniff/referrer/permissions/HSTS),
 dependency audits, and a full **security review**
 ([docs/ai/phase-6b-security-review.md](docs/ai/phase-6b-security-review.md)).
-Remaining before the MVP tag: **Phase 7** (production deploy). See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+**Phase 7** then shipped the production deploy (above). See
+[docs/ROADMAP.md](docs/ROADMAP.md) and the [runbook](docs/RUNBOOK.md).
 
 ## Highlights
 
@@ -172,13 +182,20 @@ jobs are unaffected. See the [security review](docs/ai/phase-6b-security-review.
 
 ## Deployment
 
-The target hosting is Vercel for both apps and Supabase (Frankfurt) for
-Postgres + Auth + Realtime. The API Vercel function is pinned to **`fra1`** next
-to the database (`apps/api/vercel.json`) and runs on **Fluid Compute** so a warm
-instance reuses the connection pool built in the FastAPI lifespan handler.
-Wiring the production deploy pipeline, running migrations against prod, and
-publishing the public URLs is **Phase 7** — those URLs will be listed here once
-that phase ships.
+Deployed on Vercel for both apps and Supabase (Frankfurt) for Postgres + Auth +
+Realtime:
+
+- **Web:** https://carswash-web.vercel.app
+- **API:** https://carswash-api.vercel.app (`/health`, `/docs`)
+
+Both Vercel projects auto-deploy from `main` and are pinned to **`fra1`** next to
+the database (`apps/*/vercel.json`); the API runs on **Fluid Compute** so a warm
+instance reuses the connection pool built in the FastAPI lifespan handler. A
+push-to-`main` GitHub Actions job runs `alembic upgrade head` against the
+production database before the deploys land. The API CORS allow-list and the DB
+pool mode are env-driven. Full operational detail — environment variables, the
+deploy pipeline, smoke tests, and the rollback procedure (Vercel instant
+rollback + Alembic downgrade) — is in the **[deployment runbook](docs/RUNBOOK.md)**.
 
 ## Conventions
 
