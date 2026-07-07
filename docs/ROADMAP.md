@@ -17,12 +17,13 @@
 | 3 | Backend core API | Boxes, pricing, clients/cars, orders+queue, shifts, roles | api | ✅ done |
 | 4 | Frontend core | Live board, order intake, lists, shifts, admin, i18n | web | ✅ done (4a–4d) |
 | 5 | Stats & dashboard | Per-wash + cross-wash (owner) analytics | stats | ✅ done |
-| 6 | Hardening | RLS audit, e2e, a11y, errors, observability, security | quality | ⏳ planned |
-| 7 | Deploy MVP | Vercel web+api, Supabase prod, smoke tests | **MVP** | ⏳ planned |
+| 6 | Hardening | RLS audit, e2e, a11y, errors, observability, security | quality | ✅ done (6a+6b) |
+| 7 | Deploy MVP | Vercel web+api, Supabase prod, smoke tests | **MVP** | ✅ done |
 | 8+ | Post-MVP | CRM, booking, push, mobile (Expo), AI/ANPR | growth | later |
 
-**MVP = Phases 0–7.** The operator app (Phases 0–4d) and the statistics
-dashboard (Phase 5) are shipped; **6–7 remain**.
+**MVP = Phases 0–7 — ✅ shipped.** The operator app (Phases 0–4d), the
+statistics dashboard (Phase 5), the hardening pass (Phase 6a+6b), and the
+production deploy (Phase 7) are all live. See [RUNBOOK.md](./RUNBOOK.md).
 
 ---
 
@@ -423,6 +424,21 @@ docs(repo): add security review checklist
 ---
 
 ## Phase 7 — Deploy MVP
+
+> **Status: ✅ Done.** Both apps run in production on Vercel (`fra1`) against the
+> Supabase Frankfurt database — [web](https://carswash-web.vercel.app),
+> [api](https://carswash-api.vercel.app). Env is wired across Production +
+> Preview for both projects; the web functions are pinned to `fra1`; the API
+> serves an env-driven **CORS allow-list** (`CORS_ORIGINS` + preview regex) with
+> `allow_credentials=False`; `DB_POOL_MODE=warm` suits Fluid Compute. A
+> push-to-`main` GitHub Actions job (`migrate.yml`, `concurrency: migrate-main`)
+> runs `alembic upgrade head` against the production direct DSN before the
+> deploys land (green-skips without the `PROD_POSTGRES_URL_NON_POOLING` secret).
+> The full sign-in → shift → order → payment → close → reconciliation → stats
+> journey was validated live, CORS was proven (web/preview allowed, foreign
+> refused), and the [deployment runbook](./RUNBOOK.md) documents env, the
+> pipeline, smoke tests, and rollback (Vercel instant rollback + Alembic
+> downgrade). Released as `v0.1.0` (annotated tag + GitHub Release on `main`).
 
 **Objective.** Ship.
 
