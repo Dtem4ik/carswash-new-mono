@@ -1,0 +1,58 @@
+name: Migrate (production)
+
+# Apply Alembic migrations to the production database on every push to main,
+# ahead of the Vercel deploys that ship from the same commit. Migrations are
+# authored expand-first (backward-compatible), so the currently-running build
+# keeps working while this job brings the schema to head.
+on:
+  push:
+    branches: [main]
+
+# Serialize schema changes: never run two migration jobs at once, and never
+# cancel one mid-flight (a half-applied migration is worse than a queued one).
+concurrency:
+  group: migrate-main
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: alembic upgrade head (prod)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    # The direct (non-pooling) DSN is the only input; Alembic reads it via
+    # settings.postgres_url_non_pooling. Absent the secret, the gate below skips
+    # every real step so the job is GREEN (expected on forks / before the owner
+    # sets the secret) — never red.
+    env:
+      POSTGRES_URL_NON_POOLING: ${{ secrets.PROD_POSTGRES_URL_NON_POOLING }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gate on the production DSN secret
+        id: gate
+        run: |
+          if [ -n "$POSTGRES_URL_NON_POOLING" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "PROD_POSTGRES_URL_NON_POOLING present — migrating."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "PROD_POSTGRES_URL_NON_POOLING absent — skipping (expected, not a failure)."
+          fi
+
+      - name: Install toolchain (python, uv) from mise
+        if: steps.gate.outputs.enabled == 'true'
+        uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        if: steps.gate.outputs.enabled == 'true'
+        run: uv sync --frozen
+
+      - name: Show pending migrations (no drift expected)
+        if: steps.gate.outputs.enabled == 'true'
+        run: uv run alembic history --verbose | head -40
+
+      - name: Apply migrations (alembic upgrade head)
+        if: steps.gate.outputs.enabled == 'true'
+        run: uv run alembic upgrade head
