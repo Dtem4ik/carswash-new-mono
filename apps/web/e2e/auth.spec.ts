@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { e2eEnabled, MANAGER, SKIP_REASON, WASHER } from "./helpers/env";
+import {
+  BASE_URL,
+  e2eEnabled,
+  MANAGER,
+  SKIP_REASON,
+  WASHER,
+} from "./helpers/env";
 import { forceEnglish, login } from "./helpers/session";
 
 test.beforeEach(async ({ context }) => {
@@ -18,6 +24,35 @@ test("demo manager signs in and lands on the board", async ({ page }) => {
   await expect(page).toHaveURL(/\/board$/);
   // The manager (write role) sees the create-order affordance somewhere.
   await expect(page.getByRole("link", { name: "Orders" })).toBeVisible();
+});
+
+test("a stale/foreign active-car-wash cookie self-heals on manager login", async ({
+  page,
+  context,
+}) => {
+  // Simulate another account's leftover selection in this browser: a car wash id
+  // the manager can't access. The API rejects it (403 tenant), and without the
+  // fix the (app) layout would show the "could not load context" panel.
+  await context.addCookies([
+    {
+      name: "cw_active",
+      value: "00000000-0000-0000-0000-000000000000",
+      url: BASE_URL,
+    },
+  ]);
+
+  // Login must still land on a working board (the layout retries without the
+  // header, and the cookie is cleared on sign-in besides).
+  await login(page, MANAGER);
+  await expect(page).toHaveURL(/\/board$/);
+  await expect(page.getByRole("link", { name: "Orders" })).toBeVisible();
+
+  // The foreign selection must not survive: the cookie is healed away, never
+  // left pointing at the inaccessible wash.
+  const stale = (await context.cookies(BASE_URL)).find(
+    (c) => c.name === "cw_active",
+  );
+  expect(stale?.value ?? "").not.toBe("00000000-0000-0000-0000-000000000000");
 });
 
 test("washer is read-only: no create/admin affordances", async ({ page }) => {
