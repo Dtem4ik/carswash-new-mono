@@ -43,6 +43,7 @@
     "activeCarWash": "Active car wash",
     "account": "Account",
     "contextUnavailable": "Could not load your working context. Is the API running?",
+    "contextForbidden": "Could not load your working context. Please sign out and sign in again.",
     "toggleSidebar": "Toggle sidebar",
     "sidebarLabel": "Sidebar",
     "sidebarDescription": "Main navigation"

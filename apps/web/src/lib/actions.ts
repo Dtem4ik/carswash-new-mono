@@ -16,6 +16,16 @@ export async function setActiveCarWash(carWashId: string): Promise<void> {
   });
 }
 
+/**
+ * Drop the active-car-wash selection. Called on sign-in and sign-out so a user
+ * switch in the same browser never inherits another account's chosen wash (which
+ * would otherwise 403 against the new user's accessible washes).
+ */
+export async function clearActiveCarWash(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(ACTIVE_CAR_WASH_COOKIE);
+}
+
 /** Persist the operator's UI language; next-intl reads it on the next request. */
 export async function setLocale(locale: string): Promise<void> {
   if (!isLocale(locale)) return;

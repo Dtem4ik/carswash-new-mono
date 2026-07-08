@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { clearActiveCarWash } from "@/lib/actions";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -26,6 +27,10 @@ export default function LoginPage() {
       setLoading(false);
       return;
     }
+    // Drop any active-car-wash selection left over from a previous account in
+    // this browser, so the new user resolves their own default wash instead of
+    // inheriting a foreign (and forbidden) one.
+    await clearActiveCarWash();
     // Full navigation so the proxy sees the refreshed session cookies.
     window.location.assign("/board");
   }
