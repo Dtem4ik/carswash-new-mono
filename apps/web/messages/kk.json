@@ -43,6 +43,7 @@
     "activeCarWash": "Белсенді жуу орны",
     "account": "Аккаунт",
     "contextUnavailable": "Жұмыс контексті жүктелмеді. API іске қосылған ба?",
+    "contextForbidden": "Жұмыс контексті жүктелмеді. Шығып, қайта кіріңіз.",
     "toggleSidebar": "Бүйір панелін ауыстыру",
     "sidebarLabel": "Бүйір панелі",
     "sidebarDescription": "Негізгі навигация"

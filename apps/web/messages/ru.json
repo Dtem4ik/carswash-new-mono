@@ -43,6 +43,7 @@
     "activeCarWash": "Активная мойка",
     "account": "Аккаунт",
     "contextUnavailable": "Не удалось загрузить рабочий контекст. Запущен ли API?",
+    "contextForbidden": "Не удалось загрузить рабочий контекст. Выйдите и войдите снова.",
     "toggleSidebar": "Переключить боковую панель",
     "sidebarLabel": "Боковая панель",
     "sidebarDescription": "Основная навигация"
